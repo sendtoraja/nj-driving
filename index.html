@@ -83,9 +83,20 @@ select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--li
     <button data-go="mistakes">Review mistakes</button>
     <button data-go="history">History</button>
   </nav>
+  <div class="row" id="userbar"><span class="pill" id="username"></span><button class="ghost" id="switchuser">Switch user</button></div>
 </div></header>
 
 <main class="wrap">
+  <!-- LOGIN -->
+  <section id="v-login" class="hidden" style="max-width:480px;margin:40px auto">
+    <div class="qcard">
+      <h2 style="margin-top:0">Who's studying?</h2>
+      <p class="muted">Enter your name. Your chapter progress and test results are saved under it, so next time just pick your name to continue.</p>
+      <form id="loginform" class="row"><input id="nameinput" maxlength="30" placeholder="Your name, e.g. Radhe" autocomplete="off" style="flex:1;font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button class="primary">Start</button></form>
+      <div id="userlist" style="margin-top:18px"></div>
+    </div>
+  </section>
+
   <!-- DASHBOARD -->
   <section id="v-dash">
     <div class="stats" id="stats"></div>
@@ -149,12 +160,33 @@ select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--li
 <script src="questions.js"></script>
 <script>
 (function(){
-const KEY = "njdriving.v1";
+const OLDKEY = "njdriving.v1", USERS = "njdriving.users", CUR = "njdriving.current";
 const PASS = 0.8;
-let mem = {q:{}, tests:[]};
-function load(){ try{ const s = localStorage.getItem(KEY); if(s) mem = Object.assign({q:{},tests:[]}, JSON.parse(s)); }catch(e){} }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(mem)); }catch(e){} }
-load();
+let mem = {q:{}, tests:[]}, user = null;
+const ukey = n => "njdriving.user." + n.trim().toLowerCase();
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function users(){ try{ return JSON.parse(lsGet(USERS)) || []; }catch(e){ return []; } }
+function save(){ if(user) lsSet(ukey(user), JSON.stringify(mem)); }
+function login(name){
+  name = name.trim().replace(/\s+/g," "); if(!name) return;
+  const list = users(); const existing = list.find(u => u.toLowerCase() === name.toLowerCase());
+  if(existing) name = existing; else { list.push(name); lsSet(USERS, JSON.stringify(list)); }
+  user = name; lsSet(CUR, name);
+  let raw = lsGet(ukey(name));
+  if(!raw && list.length === 1 && lsGet(OLDKEY)) { raw = lsGet(OLDKEY); }  // keep progress made before names existed
+  mem = {q:{}, tests:[]}; try{ if(raw) mem = Object.assign(mem, JSON.parse(raw)); }catch(e){}
+  save(); $("#username").textContent = "👤 " + name; $("#userbar").classList.remove("hidden"); document.querySelector("nav").classList.remove("hidden");
+  renderDash();
+}
+function showLogin(){
+  user = null; $("#userbar").classList.add("hidden"); document.querySelector("nav").classList.add("hidden");
+  const list = users();
+  $("#userlist").innerHTML = list.length ? `<div class="muted" style="margin-bottom:8px">Or continue as:</div><div class="row">` +
+    list.map(u => { let m = 0; try{ const d = JSON.parse(lsGet(ukey(u))||"{}"); m = Object.values(d.q||{}).filter(x=>x.last).length; }catch(e){}
+      return `<button data-user="${esc(u)}">${esc(u)} <span class="muted">· ${pct(m, ALL.length)}%</span></button>`; }).join("") + `</div>` : "";
+  $("#nameinput").value = ""; show("login"); $("#nameinput").focus();
+}
 
 const CH = window.CHAPTERS;
 const ALL = [];
@@ -176,7 +208,7 @@ function chStats(id){
 }
 
 // ---------- VIEWS ----------
-const views = ["dash","quiz","result","study","mistakes","history"];
+const views = ["login","dash","quiz","result","study","mistakes","history"];
 function show(v){
   views.forEach(x => $("#v-"+x).classList.toggle("hidden", x!==v));
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("primary", b.dataset.go===v));
@@ -184,6 +216,7 @@ function show(v){
 }
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if(!g) return;
+  if(!user) return showLogin();
   const v = g.dataset.go;
   if(v==="dash") renderDash();
   else if(v==="mock") startQuiz(shuffle(ALL).slice(0,50), "Mock exam — 50 questions from all chapters", "mock");
@@ -230,7 +263,10 @@ function chapterTest(id){
   else if(mode!=="all") qs = qs.slice(0, +mode);
   startQuiz(qs, "Chapter "+id+": "+c.title, id);
 }
-$("#reset").onclick = () => { if(confirm("Erase all progress and test history in this browser?")){ mem = {q:{},tests:[]}; save(); renderDash(); } };
+$("#loginform").onsubmit = e => { e.preventDefault(); login($("#nameinput").value); };
+$("#userlist").addEventListener("click", e => { const b = e.target.closest("[data-user]"); if(b) login(b.dataset.user); });
+$("#switchuser").onclick = () => { if(!Q || $("#v-quiz").classList.contains("hidden") || confirm("Leave the current test?")) showLogin(); };
+$("#reset").onclick = () => { if(confirm("Erase all progress and test history for " + user + "?")){ mem = {q:{},tests:[]}; save(); renderDash(); } };
 
 // ---------- STUDY ----------
 let studyCh = null;
@@ -319,7 +355,7 @@ function renderHistory(){
   show("history");
 }
 
-renderDash();
+const last = lsGet(CUR); if(last && users().includes(last)) login(last); else showLogin();
 })();
 </script>
 </body>
