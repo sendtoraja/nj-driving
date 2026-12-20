@@ -83,18 +83,60 @@ th{color:var(--muted);font-weight:600}
 .hidden{display:none!important}
 select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .chart{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.chart .r{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;font-size:.85rem}
+.chart .r{display:grid;grid-template-columns:200px 1fr 48px;gap:10px;align-items:center;font-size:.85rem}
 @media (max-width:560px){.chart .r{grid-template-columns:100px 1fr 40px}}
+
+nav button i{font-style:normal;margin-right:6px}nav button em{font-style:normal}nav .short{display:none;font-weight:inherit}
+.opt{-webkit-tap-highlight-color:transparent;font-size:1rem}
+@media (hover:hover){.opt:not(:disabled):hover{border-color:var(--brand)}}
+@media (max-width:640px){
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  header{position:static}
+  .wrap{padding:12px}
+  h1{font-size:1.05rem} h1 small{font-size:.75rem}
+  .top{gap:8px}
+  #userbar{width:100%;justify-content:space-between;flex-wrap:nowrap}
+  #userbar #syncstate{margin-right:auto}
+  #switchuser{padding:5px 10px;font-size:.8rem}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);
+      display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 10px rgba(0,0,0,.06)}
+  nav.hidden{display:none!important}
+  nav button{border:0;border-radius:10px;background:transparent;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:.72rem;color:var(--muted)}
+  nav button i{font-size:1.2rem;margin:0}
+  nav button em{display:none} nav .short{display:inline}
+  nav button.primary{background:var(--brand-soft);color:var(--brand);font-weight:700}
+  .stats{grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+  .stat{padding:10px 12px}.stat .v{font-size:1.35rem}.stat .l{font-size:.75rem}
+  .section-title{flex-direction:column;align-items:flex-start;gap:4px;margin:18px 0 8px}
+  .chart{padding:12px;gap:7px}
+  .chart .r{grid-template-columns:118px 1fr 36px;font-size:.78rem;gap:8px}
+  .grid{grid-template-columns:1fr;gap:10px}
+  .card{padding:14px}
+  .card .row:last-child{display:grid;grid-template-columns:1fr;gap:8px}
+  .card .row:last-child button{width:100%;padding:11px}
+  .setbtn{padding:8px 2px}
+  .tierhead{margin:16px 0 8px;padding:8px 12px}.tierhead .ticon{font-size:1.25rem}
+  .quiz{margin:8px auto}
+  .qcard{padding:16px}
+  .qtext{font-size:1.08rem}
+  .opt{padding:13px 12px}
+  #qnext{min-width:110px;padding:11px 16px}
+  .big{font-size:2.6rem}
+  #rcard .row button{flex:1 1 100%}
+  table{font-size:.8rem} th,td{padding:8px}
+  #v-study .section-title .row, #v-mistakes .section-title .row{width:100%}
+  #v-study .section-title .row button{flex:1}
+}
 </style>
 </head>
 <body>
 <header><div class="wrap top">
   <h1>NJ Driver Knowledge Test<small>Chapter-wise practice from the official NJ Driver Manual</small></h1>
   <nav>
-    <button data-go="dash" class="primary">Dashboard</button>
-    <button data-go="mock">Mock exam (50 Q)</button>
-    <button data-go="mistakes">Review mistakes</button>
-    <button data-go="history">History</button>
+    <button data-go="dash" class="primary"><i>🏠</i><span>Dashboard</span></button>
+    <button data-go="mock"><i>📝</i><span>Mock exam<em> (50 Q)</em></span></button>
+    <button data-go="mistakes"><i>❌</i><span><em>Review mistakes</em><b class="short">Mistakes</b></span></button>
+    <button data-go="history"><i>🕘</i><span>History</span></button>
   </nav>
   <div class="row" id="userbar"><span class="pill" id="username"></span><span class="pill" id="syncstate"></span><button class="ghost" id="switchuser">Switch user</button></div>
 </div></header>
