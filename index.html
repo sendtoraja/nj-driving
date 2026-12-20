@@ -43,6 +43,14 @@ button:disabled{opacity:.5;cursor:default}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pill{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-weight:600}
 .pill.good{background:var(--good-soft);color:var(--good)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.tierhead{display:flex;gap:12px;align-items:center;margin:22px 0 10px;padding:10px 14px;border-radius:10px;border-left:5px solid}
+.tierhead .ticon{font-size:1.5rem}
+.tierhead.t1{background:var(--bad-soft);border-color:var(--bad)}.tierhead.t2{background:var(--warn-soft);border-color:var(--warn)}
+.tierhead.t3{background:var(--brand-soft);border-color:var(--brand)}.tierhead.t4{background:var(--line);border-color:var(--muted)}
+.tbadge{font-size:.72rem;padding:2px 8px;border-radius:99px;font-weight:700}
+.tbadge.t1{background:var(--bad-soft);color:var(--bad)}.tbadge.t2{background:var(--warn-soft);color:var(--warn)}
+.tbadge.t3{background:var(--brand-soft);color:var(--brand)}.tbadge.t4{background:var(--line);color:var(--muted)}
+.card.tier1{border-top:4px solid var(--bad)}.card.tier2{border-top:4px solid var(--warn)}.card.tier3{border-top:4px solid var(--brand)}.card.tier4{opacity:.85}
 .section-title{display:flex;justify-content:space-between;align-items:end;margin:26px 0 10px}
 .section-title h2{font-size:1.05rem;margin:0}
 .quiz{max-width:760px;margin:20px auto}
@@ -107,7 +115,7 @@ select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--li
       <span class="row"><label class="muted" for="qcount" style="font-size:.85rem">Questions per test</label>
       <select id="qcount"><option value="all">All in chapter</option><option value="10">10</option><option value="20">20</option><option value="weak">Only not-yet-mastered</option></select></span>
     </div>
-    <div class="grid" id="chapters"></div>
+    <div id="chapters"></div>
     <div class="row" style="margin-top:24px">
       <button id="reset" class="ghost">Reset all progress</button>
     </div>
@@ -217,6 +225,12 @@ async function showLogin(){
 window.addEventListener("beforeunload", () => { if(pushTimer && CLOUD && user){ try{ fetch(SUPABASE_URL+"/rest/v1/progress", {method:"POST", keepalive:true, headers: hdrs({Prefer:"resolution=merge-duplicates,return=minimal"}), body: JSON.stringify({name:user.toLowerCase(), data:mem, updated_at:new Date().toISOString()})}); }catch(e){} } });
 
 const CH = window.CHAPTERS;
+const TIERS = [
+  {n:1, icon:"🔥", badge:"Must master", title:"Tier 1: Most Heavily Tested (Must Master)", note:"Start here — the largest share of exam questions.", ids:[4,11,1]},
+  {n:2, icon:"⭐", badge:"Very important", title:"Tier 2: Frequently Tested (Very Important)", note:"Study right after Tier 1.", ids:[3,5,6]},
+  {n:3, icon:"📘", badge:"Worth reviewing", title:"Tier 3: Moderately Tested (Worth Reviewing)", note:"Review once Tiers 1–2 are at 80%+.", ids:[7,8,2]},
+  {n:4, icon:"💤", badge:"Low priority", title:"Lowest Priority", note:"Rarely on the car test. Motorcycle chapter only needed for a motorcycle licence.", ids:[9,10]},
+];
 const ALL = [];
 CH.forEach(ch => ch.q.forEach((q,i) => ALL.push({id: ch.id+"-"+i, ch: ch.id, chTitle: ch.title, text:q[0], correct:q[1], wrong:[q[2],q[3],q[4]], exp:q[5]})));
 const byCh = id => ALL.filter(q => q.ch === id);
@@ -267,17 +281,19 @@ function renderDash(){
   ].map(s => `<div class="stat"><div class="v">${s[0]}</div><div class="l">${s[1]}</div></div>`).join("");
 
   $("#chart").innerHTML = CH.map(c => { const s = chStats(c.id);
-    return `<div class="r"><span>${c.id}. ${esc(c.short)}</span><div class="bar ${cls(s.mastery)}"><i style="width:${s.mastery}%"></i></div><b>${s.mastery}%</b></div>`; }).join("");
+    return `<div class="r"><span>${TIERS.find(t=>t.ids.includes(c.id)).icon} ${c.id}. ${esc(c.short)}</span><div class="bar ${cls(s.mastery)}"><i style="width:${s.mastery}%"></i></div><b>${s.mastery}%</b></div>`; }).join("");
 
-  $("#chapters").innerHTML = CH.map(c => { const s = chStats(c.id);
+  const card = c => { const s = chStats(c.id); const t = TIERS.find(t => t.ids.includes(c.id));
     const status = s.mastery>=80 ? '<span class="pill good">Ready</span>' : s.seen ? '<span class="pill warn">In progress</span>' : '<span class="pill">Not started</span>';
-    return `<div class="card">
-      <div class="row" style="justify-content:space-between"><span class="pill">Chapter ${c.id}</span>${status}</div>
+    return `<div class="card tier${t.n}">
+      <div class="row" style="justify-content:space-between"><span class="row" style="gap:6px"><span class="pill">Chapter ${c.id}</span><span class="tbadge t${t.n}">${t.icon} ${t.badge}</span></span>${status}</div>
       <h3>${esc(c.title)}</h3>
       <div class="bar ${cls(s.mastery)}"><i style="width:${s.mastery}%"></i></div>
       <div class="meta">${s.mastered}/${s.total} mastered · ${s.attempts} test${s.attempts===1?"":"s"} · best ${s.best===null?"—":s.best+"%"} · last ${s.last===null?"—":s.last+"%"}</div>
       <div class="row"><button data-study="${c.id}">Study Q&amp;A</button><button class="primary" data-test="${c.id}">Take test</button></div>
-    </div>`; }).join("");
+    </div>`; };
+  $("#chapters").innerHTML = TIERS.map(t => `<div class="tierhead t${t.n}"><span class="ticon">${t.icon}</span><div><b>${t.title}</b><div class="muted" style="font-size:.85rem">${t.note}</div></div></div>
+    <div class="grid">${t.ids.map(id => card(CH.find(c => c.id===id))).join("")}</div>`).join("");
   show("dash");
 }
 $("#chapters").addEventListener("click", e => {
