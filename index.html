@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NJ Driver Knowledge Test — Study Dashboard</title>
+<style>
+:root{
+  --bg:#f5f6f8;--card:#fff;--ink:#1b2230;--muted:#5d6778;--line:#e3e6eb;
+  --brand:#1f4e9c;--brand-soft:#e7eefb;--good:#1e8a4c;--good-soft:#e3f4ea;
+  --bad:#c0392b;--bad-soft:#fbe7e4;--warn:#c98a00;--warn-soft:#fdf3d8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#12151b;--card:#1b2029;--ink:#e8ebf0;--muted:#9aa4b4;--line:#2c3340;
+  --brand:#6d9cf0;--brand-soft:#1f2a40;--good:#4cc07f;--good-soft:#16301f;
+  --bad:#ef6b5c;--bad-soft:#3a1d1a;--warn:#e7b43a;--warn-soft:#3a2f12;
+}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
+header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:1.15rem;margin:0}
+h1 small{display:block;font-weight:400;color:var(--muted);font-size:.8rem}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:8px}
+button:hover{border-color:var(--brand)}
+button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:default}
+.opt:disabled{opacity:1;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:18px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat .v{font-size:1.7rem;font-weight:700}
+.stat .l{color:var(--muted);font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card h3{margin:0;font-size:1rem}
+.card .meta{color:var(--muted);font-size:.85rem}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar > i{display:block;height:100%;background:var(--brand);border-radius:6px;transition:width .4s}
+.bar.good > i{background:var(--good)}.bar.warn > i{background:var(--warn)}.bar.bad > i{background:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--brand-soft);color:var(--brand);font-weight:600}
+.pill.good{background:var(--good-soft);color:var(--good)}.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.section-title{display:flex;justify-content:space-between;align-items:end;margin:26px 0 10px}
+.section-title h2{font-size:1.05rem;margin:0}
+.quiz{max-width:760px;margin:20px auto}
+.qcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.qhead{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-bottom:10px;gap:8px;flex-wrap:wrap}
+.qtext{font-size:1.15rem;font-weight:600;margin:6px 0 16px}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{text-align:left;padding:12px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);display:flex;gap:10px;align-items:flex-start}
+.opt b{color:var(--muted);min-width:18px}
+.opt.correct{border-color:var(--good);background:var(--good-soft)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.explain{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--brand-soft);font-size:.95rem}
+.progress-top{margin-bottom:12px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:.9rem}
+th{color:var(--muted);font-weight:600}
+.study-item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.study-item .a{color:var(--good);font-weight:600;margin-top:4px}
+.study-item .e{color:var(--muted);font-size:.9rem;margin-top:2px}
+.study-item.hide .a,.study-item.hide .e{display:none}
+.big{font-size:3rem;font-weight:800;margin:6px 0}
+.center{text-align:center}
+.muted{color:var(--muted)}
+.foot{color:var(--muted);font-size:.8rem;margin:30px 0 10px}
+.hidden{display:none!important}
+select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.chart{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.chart .r{display:grid;grid-template-columns:150px 1fr 48px;gap:10px;align-items:center;font-size:.85rem}
+@media (max-width:560px){.chart .r{grid-template-columns:100px 1fr 40px}}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <h1>NJ Driver Knowledge Test<small>Chapter-wise practice from the official NJ Driver Manual</small></h1>
+  <nav>
+    <button data-go="dash" class="primary">Dashboard</button>
+    <button data-go="mock">Mock exam (50 Q)</button>
+    <button data-go="mistakes">Review mistakes</button>
+    <button data-go="history">History</button>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <!-- DASHBOARD -->
+  <section id="v-dash">
+    <div class="stats" id="stats"></div>
+    <div class="section-title"><h2>Mastery by chapter</h2><span class="muted" style="font-size:.85rem">Mastered = last answer was correct</span></div>
+    <div class="chart" id="chart"></div>
+    <div class="section-title"><h2>Chapters</h2>
+      <span class="row"><label class="muted" for="qcount" style="font-size:.85rem">Questions per test</label>
+      <select id="qcount"><option value="all">All in chapter</option><option value="10">10</option><option value="20">20</option><option value="weak">Only not-yet-mastered</option></select></span>
+    </div>
+    <div class="grid" id="chapters"></div>
+    <div class="row" style="margin-top:24px">
+      <button id="reset" class="ghost">Reset all progress</button>
+    </div>
+    <p class="foot">Questions are written from the New Jersey Driver Manual (MVC). Laws and fees change — always check the latest manual at nj.gov/mvc. Progress is saved in this browser only.</p>
+  </section>
+
+  <!-- QUIZ -->
+  <section id="v-quiz" class="quiz hidden">
+    <div class="progress-top"><div class="bar"><i id="qbar" style="width:0"></i></div></div>
+    <div class="qcard">
+      <div class="qhead"><span id="qtitle"></span><span id="qcounter"></span></div>
+      <div class="qtext" id="qtext"></div>
+      <div class="opts" id="qopts"></div>
+      <div class="explain hidden" id="qexplain"></div>
+      <div class="row" style="justify-content:space-between;margin-top:16px">
+        <button class="ghost" id="qquit">Quit test</button>
+        <span class="muted" id="qscore"></span>
+        <button class="primary hidden" id="qnext">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="v-result" class="quiz hidden">
+    <div class="qcard center" id="rcard"></div>
+    <div id="rwrong" style="margin-top:18px"></div>
+  </section>
+
+  <!-- STUDY -->
+  <section id="v-study" class="hidden" style="max-width:860px;margin:20px auto">
+    <div class="section-title"><h2 id="stitle"></h2>
+      <span class="row"><button id="stoggle">Hide answers</button><button class="primary" id="stest">Take this chapter's test</button><button class="ghost" data-go="dash">Back</button></span>
+    </div>
+    <div id="slist"></div>
+  </section>
+
+  <!-- MISTAKES -->
+  <section id="v-mistakes" class="hidden" style="max-width:860px;margin:20px auto">
+    <div class="section-title"><h2>Questions you last got wrong</h2>
+      <span class="row"><button class="primary" id="mretry">Retest these</button></span></div>
+    <div id="mlist"></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="v-history" class="hidden" style="max-width:860px;margin:20px auto">
+    <div class="section-title"><h2>Test history</h2></div>
+    <div id="hlist"></div>
+  </section>
+</main>
+
+<script src="questions.js"></script>
+<script>
+(function(){
+const KEY = "njdriving.v1";
+const PASS = 0.8;
+let mem = {q:{}, tests:[]};
+function load(){ try{ const s = localStorage.getItem(KEY); if(s) mem = Object.assign({q:{},tests:[]}, JSON.parse(s)); }catch(e){} }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(mem)); }catch(e){} }
+load();
+
+const CH = window.CHAPTERS;
+const ALL = [];
+CH.forEach(ch => ch.q.forEach((q,i) => ALL.push({id: ch.id+"-"+i, ch: ch.id, chTitle: ch.title, text:q[0], correct:q[1], wrong:[q[2],q[3],q[4]], exp:q[5]})));
+const byCh = id => ALL.filter(q => q.ch === id);
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const pct = (a,b) => b ? Math.round(a*100/b) : 0;
+const cls = p => p>=80 ? "good" : p>=50 ? "warn" : p>0 ? "bad" : "";
+
+function chStats(id){
+  const qs = byCh(id); let mastered=0, seen=0;
+  qs.forEach(q => { const s = mem.q[q.id]; if(s){ seen++; if(s.last) mastered++; } });
+  const tests = mem.tests.filter(t => t.ch === id);
+  const best = tests.length ? Math.max(...tests.map(t => t.pct)) : null;
+  const last = tests.length ? tests[tests.length-1].pct : null;
+  return {total: qs.length, mastered, seen, best, last, attempts: tests.length, mastery: pct(mastered, qs.length)};
+}
+
+// ---------- VIEWS ----------
+const views = ["dash","quiz","result","study","mistakes","history"];
+function show(v){
+  views.forEach(x => $("#v-"+x).classList.toggle("hidden", x!==v));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("primary", b.dataset.go===v));
+  window.scrollTo(0,0);
+}
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if(!g) return;
+  const v = g.dataset.go;
+  if(v==="dash") renderDash();
+  else if(v==="mock") startQuiz(shuffle(ALL).slice(0,50), "Mock exam — 50 questions from all chapters", "mock");
+  else if(v==="mistakes") renderMistakes();
+  else if(v==="history") renderHistory();
+});
+
+function renderDash(){
+  const totalQ = ALL.length;
+  const mastered = ALL.filter(q => mem.q[q.id] && mem.q[q.id].last).length;
+  const seen = ALL.filter(q => mem.q[q.id]).length;
+  const mocks = mem.tests.filter(t => t.ch === "mock");
+  const bestMock = mocks.length ? Math.max(...mocks.map(t=>t.pct)) : null;
+  const chDone = CH.filter(c => chStats(c.id).mastery >= 80).length;
+  $("#stats").innerHTML = [
+    [pct(mastered,totalQ)+"%", "Overall mastery ("+mastered+"/"+totalQ+" questions)"],
+    [pct(seen,totalQ)+"%", "Questions attempted ("+seen+"/"+totalQ+")"],
+    [chDone+" / "+CH.length, "Chapters at 80%+ mastery"],
+    [bestMock===null ? "—" : bestMock+"%", "Best mock exam score (pass = 80%)"],
+  ].map(s => `<div class="stat"><div class="v">${s[0]}</div><div class="l">${s[1]}</div></div>`).join("");
+
+  $("#chart").innerHTML = CH.map(c => { const s = chStats(c.id);
+    return `<div class="r"><span>${c.id}. ${esc(c.short)}</span><div class="bar ${cls(s.mastery)}"><i style="width:${s.mastery}%"></i></div><b>${s.mastery}%</b></div>`; }).join("");
+
+  $("#chapters").innerHTML = CH.map(c => { const s = chStats(c.id);
+    const status = s.mastery>=80 ? '<span class="pill good">Ready</span>' : s.seen ? '<span class="pill warn">In progress</span>' : '<span class="pill">Not started</span>';
+    return `<div class="card">
+      <div class="row" style="justify-content:space-between"><span class="pill">Chapter ${c.id}</span>${status}</div>
+      <h3>${esc(c.title)}</h3>
+      <div class="bar ${cls(s.mastery)}"><i style="width:${s.mastery}%"></i></div>
+      <div class="meta">${s.mastered}/${s.total} mastered · ${s.attempts} test${s.attempts===1?"":"s"} · best ${s.best===null?"—":s.best+"%"} · last ${s.last===null?"—":s.last+"%"}</div>
+      <div class="row"><button data-study="${c.id}">Study Q&amp;A</button><button class="primary" data-test="${c.id}">Take test</button></div>
+    </div>`; }).join("");
+  show("dash");
+}
+$("#chapters").addEventListener("click", e => {
+  const s = e.target.closest("[data-study]"); if(s) return renderStudy(+s.dataset.study);
+  const t = e.target.closest("[data-test]"); if(t) return chapterTest(+t.dataset.test);
+});
+function chapterTest(id){
+  const c = CH.find(x => x.id===id); const mode = $("#qcount").value;
+  let qs = shuffle(byCh(id));
+  if(mode==="weak"){ qs = qs.filter(q => !(mem.q[q.id] && mem.q[q.id].last)); if(!qs.length){ alert("You've mastered every question in this chapter. Taking the full test instead."); qs = shuffle(byCh(id)); } }
+  else if(mode!=="all") qs = qs.slice(0, +mode);
+  startQuiz(qs, "Chapter "+id+": "+c.title, id);
+}
+$("#reset").onclick = () => { if(confirm("Erase all progress and test history in this browser?")){ mem = {q:{},tests:[]}; save(); renderDash(); } };
+
+// ---------- STUDY ----------
+let studyCh = null;
+function renderStudy(id){
+  studyCh = id; const c = CH.find(x => x.id===id);
+  $("#stitle").textContent = "Chapter "+id+": "+c.title+" — "+c.q.length+" questions";
+  $("#slist").innerHTML = byCh(id).map((q,i) => { const s = mem.q[q.id];
+    const tag = !s ? "" : s.last ? ' <span class="pill good">mastered</span>' : ' <span class="pill bad">missed last time</span>';
+    return `<div class="study-item"><div><b>${i+1}.</b> ${esc(q.text)}${tag}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`; }).join("");
+  $("#stoggle").textContent = "Hide answers"; show("study");
+}
+$("#stoggle").onclick = () => { const items = document.querySelectorAll(".study-item"); const hide = $("#stoggle").textContent.startsWith("Hide");
+  items.forEach(i => i.classList.toggle("hide", hide)); $("#stoggle").textContent = hide ? "Show answers" : "Hide answers"; };
+$("#stest").onclick = () => chapterTest(studyCh);
+
+// ---------- QUIZ ----------
+let Q = null;
+function startQuiz(qs, title, ch){
+  Q = {qs: qs.map(q => Object.assign({}, q, {opts: shuffle([q.correct].concat(q.wrong))})), i:0, right:0, title, ch, answers:[]};
+  renderQ(); show("quiz");
+}
+function renderQ(){
+  const q = Q.qs[Q.i];
+  $("#qtitle").textContent = Q.title + (Q.ch==="mock"||Q.ch==="mistakes" ? " · Ch "+q.ch : "");
+  $("#qcounter").textContent = "Question "+(Q.i+1)+" of "+Q.qs.length;
+  $("#qbar").style.width = pct(Q.i, Q.qs.length)+"%";
+  $("#qtext").textContent = q.text;
+  $("#qopts").innerHTML = q.opts.map((o,k) => `<button class="opt" data-k="${k}"><b>${"ABCD"[k]}</b><span>${esc(o)}</span></button>`).join("");
+  $("#qexplain").classList.add("hidden"); $("#qnext").classList.add("hidden");
+  $("#qscore").textContent = Q.i ? Q.right+" correct so far" : "";
+}
+$("#qopts").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if(!b || b.disabled) return;
+  const q = Q.qs[Q.i]; const chosen = q.opts[+b.dataset.k]; const ok = chosen === q.correct;
+  document.querySelectorAll("#qopts .opt").forEach(x => { x.disabled = true; const t = q.opts[+x.dataset.k];
+    if(t===q.correct) x.classList.add("correct"); else if(x===b) x.classList.add("wrong"); });
+  if(ok) Q.right++;
+  Q.answers.push({id:q.id, ok, chosen});
+  const s = mem.q[q.id] || {c:0,w:0,last:false}; ok ? s.c++ : s.w++; s.last = ok; mem.q[q.id] = s; save();
+  $("#qexplain").innerHTML = (ok ? "<b>Correct.</b> " : "<b>Not quite.</b> The answer is: <b>"+esc(q.correct)+"</b>. ") + esc(q.exp);
+  $("#qexplain").classList.remove("hidden");
+  $("#qnext").textContent = Q.i+1 < Q.qs.length ? "Next" : "See results";
+  $("#qnext").classList.remove("hidden"); $("#qnext").focus();
+  $("#qscore").textContent = Q.right+" / "+(Q.i+1)+" correct";
+});
+$("#qnext").onclick = () => { Q.i++; Q.i < Q.qs.length ? renderQ() : finish(); };
+$("#qquit").onclick = () => { if(!Q.answers.length || confirm("Quit this test? Answers so far are kept in your mastery, but the test won't be scored.")) renderDash(); };
+document.addEventListener("keydown", e => {
+  if($("#v-quiz").classList.contains("hidden")) return;
+  const k = "1234abcd".indexOf(e.key.toLowerCase());
+  if(k>=0){ const b = document.querySelectorAll("#qopts .opt")[k%4]; if(b && !b.disabled) b.click(); }
+  else if(e.key==="Enter" && !$("#qnext").classList.contains("hidden")) $("#qnext").click();
+});
+function finish(){
+  const p = pct(Q.right, Q.qs.length); const pass = p >= PASS*100;
+  mem.tests.push({ch:Q.ch, title:Q.title, pct:p, right:Q.right, total:Q.qs.length, at:Date.now()}); save();
+  const wrong = Q.answers.filter(a => !a.ok).map(a => ALL.find(q => q.id===a.id));
+  $("#rcard").innerHTML = `<div class="muted">${esc(Q.title)}</div><div class="big" style="color:var(--${pass?"good":"bad"})">${p}%</div>
+    <div>${Q.right} of ${Q.qs.length} correct · ${pass ? "<span class='pill good'>PASS (80% needed)</span>" : "<span class='pill bad'>Below 80% pass mark</span>"}</div>
+    <div class="row" style="justify-content:center;margin-top:16px">
+      ${typeof Q.ch==="number" ? `<button class="primary" id="rretake">Retake chapter</button><button id="rstudy">Study this chapter</button>` : `<button class="primary" id="rretake">New mock exam</button>`}
+      ${wrong.length ? `<button id="rwrongbtn">Retest my ${wrong.length} mistake${wrong.length>1?"s":""}</button>` : ""}
+      <button class="ghost" data-go="dash">Dashboard</button></div>`;
+  $("#rwrong").innerHTML = wrong.length ? `<h3>Review your mistakes</h3>` + wrong.map(q => `<div class="study-item"><div><span class="pill">Ch ${q.ch}</span> ${esc(q.text)}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`).join("") : `<p class="center muted">Perfect score — no mistakes to review.</p>`;
+  const ch = Q.ch, title = Q.title;
+  const rr = $("#rretake"); if(rr) rr.onclick = () => ch==="mock" ? startQuiz(shuffle(ALL).slice(0,50), title, "mock") : typeof ch==="number" ? chapterTest(ch) : renderMistakes();
+  const rs = $("#rstudy"); if(rs) rs.onclick = () => renderStudy(ch);
+  const rw = $("#rwrongbtn"); if(rw) rw.onclick = () => startQuiz(shuffle(wrong), "Retest: mistakes", "mistakes");
+  show("result");
+}
+
+// ---------- MISTAKES / HISTORY ----------
+function wrongList(){ return ALL.filter(q => mem.q[q.id] && !mem.q[q.id].last); }
+function renderMistakes(){
+  const w = wrongList();
+  $("#mretry").disabled = !w.length;
+  $("#mlist").innerHTML = w.length ? w.map(q => `<div class="study-item"><div><span class="pill">Ch ${q.ch}</span> ${esc(q.text)}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`).join("")
+    : `<p class="muted">No mistakes on record. Take a chapter test or mock exam first.</p>`;
+  show("mistakes");
+}
+$("#mretry").onclick = () => startQuiz(shuffle(wrongList()), "Retest: mistakes", "mistakes");
+function renderHistory(){
+  const t = mem.tests.slice().reverse();
+  $("#hlist").innerHTML = t.length ? `<table><tr><th>Date</th><th>Test</th><th>Score</th><th>Result</th></tr>${t.map(x => `<tr><td>${new Date(x.at).toLocaleString()}</td><td>${esc(x.title)}</td><td>${x.right}/${x.total} (${x.pct}%)</td><td>${x.pct>=80?'<span class="pill good">Pass</span>':'<span class="pill bad">Fail</span>'}</td></tr>`).join("")}</table>`
+    : `<p class="muted">No tests taken yet.</p>`;
+  show("history");
+}
+
+renderDash();
+})();
+</script>
+</body>
+</html>
