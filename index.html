@@ -127,6 +127,26 @@ nav button i{font-style:normal;margin-right:6px}nav button em{font-style:normal}
   #v-study .section-title .row, #v-mistakes .section-title .row{width:100%}
   #v-study .section-title .row button{flex:1}
 }
+.signimg{display:flex;justify-content:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.signimg svg{width:190px;height:190px}
+.signthumb{float:right;margin:0 0 6px 10px}.signthumb svg{width:64px;height:64px}
+.study-item::after{content:"";display:block;clear:both}
+@media (max-width:640px){.signimg svg{width:160px;height:160px}.signimg{padding:12px}}
+.progressgrid{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:12px;margin-top:16px}
+.pcol{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.pcard h3{margin:0 0 10px;font-size:1rem}
+.ring-card{text-align:center}.ring-card h3{text-align:left}
+.ring{width:150px;height:150px}
+.ring-bg{fill:none;stroke:var(--line);stroke-width:10}
+.ring-fg{fill:none;stroke-width:10;stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px;transition:stroke-dashoffset .8s}
+.ring-fg.good{stroke:var(--good)}.ring-fg.warn{stroke:var(--warn)}.ring-fg.bad{stroke:var(--bad)}
+.ring text{font-size:24px;font-weight:800;fill:var(--ink)}
+.stage{font-weight:700;margin:6px 0 10px}
+.tip{color:var(--muted);font-size:.88rem;text-align:left;margin:4px 0}
+.topic{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.topic:last-child{border-bottom:0}
+@media (max-width:760px){.progressgrid{grid-template-columns:1fr}.ring{width:130px;height:130px}}
 </style>
 </head>
 <body>
@@ -155,6 +175,7 @@ nav button i{font-style:normal;margin-right:6px}nav button em{font-style:normal}
   <!-- DASHBOARD -->
   <section id="v-dash">
     <div id="welcome" class="explain hidden" style="margin-top:16px"></div>
+    <div class="progressgrid" id="readiness"></div>
     <div class="stats" id="stats"></div>
     <div class="section-title"><h2>Mastery by chapter</h2><span class="muted" style="font-size:.85rem">Mastered = last answer was correct</span></div>
     <div class="chart" id="chart"></div>
@@ -173,7 +194,7 @@ nav button i{font-style:normal;margin-right:6px}nav button em{font-style:normal}
     <div class="progress-top"><div class="bar"><i id="qbar" style="width:0"></i></div></div>
     <div class="qcard">
       <div class="qhead"><span id="qtitle"></span><span id="qcounter"></span></div>
-      <div class="qtext" id="qtext"></div>
+      <div id="qimg"></div><div class="qtext" id="qtext"></div>
       <div class="opts" id="qopts"></div>
       <div class="explain hidden" id="qexplain"></div>
       <div class="row" style="justify-content:space-between;margin-top:16px">
@@ -213,6 +234,7 @@ nav button i{font-style:normal;margin-right:6px}nav button em{font-style:normal}
 </main>
 
 <script src="questions.js"></script>
+<script src="signs.js"></script>
 <script>
 (function(){
 // ---- Cloud sync (Supabase). The publishable/anon key is meant to be public. ----
@@ -272,17 +294,18 @@ window.addEventListener("beforeunload", () => { if(pushTimer && CLOUD && user){ 
 
 const CH = window.CHAPTERS;
 const TIERS = [
-  {n:1, icon:"🔥", badge:"Must master", title:"Tier 1: Most Heavily Tested (Must Master)", note:"Start here — the largest share of exam questions.", ids:[4,11,1]},
+  {n:1, icon:"🔥", badge:"Must master", title:"Tier 1: Most Heavily Tested (Must Master)", note:"Start here — the largest share of exam questions, including road sign pictures.", ids:[12,4,11,1]},
   {n:2, icon:"⭐", badge:"Very important", title:"Tier 2: Frequently Tested (Very Important)", note:"Study right after Tier 1.", ids:[3,5,6]},
   {n:3, icon:"📘", badge:"Worth reviewing", title:"Tier 3: Moderately Tested (Worth Reviewing)", note:"Review once Tiers 1–2 are at 80%+.", ids:[7,8,2]},
   {n:4, icon:"💤", badge:"Low priority", title:"Lowest Priority", note:"Rarely on the car test. Motorcycle chapter only needed for a motorcycle licence.", ids:[9,10]},
 ];
 const ALL = [];
-CH.forEach(ch => ch.q.forEach((q,i) => ALL.push({id: ch.id+"-"+i, ch: ch.id, chTitle: ch.title, text:q[0], correct:q[1], wrong:[q[2],q[3],q[4]], exp:q[5]})));
+CH.forEach(ch => ch.q.forEach((q,i) => ALL.push({id: ch.id+"-"+i, ch: ch.id, chTitle: ch.title, text:q[0], correct:q[1], wrong:[q[2],q[3],q[4]], exp:q[5], img:q[6]||null})));
 const byCh = id => ALL.filter(q => q.ch === id);
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const signImg = (q, cls) => q.img && window.SIGN_SVGS && SIGN_SVGS[q.img] ? `<div class="${cls||"signimg"}">${SIGN_SVGS[q.img]}</div>` : "";
 const pct = (a,b) => b ? Math.round(a*100/b) : 0;
 const cls = p => p>=80 ? "good" : p>=50 ? "warn" : p>0 ? "bad" : "";
 
@@ -312,6 +335,37 @@ document.addEventListener("click", e => {
   else if(v==="history") renderHistory();
 });
 
+function renderReadiness(mastered, totalQ, bestMock, mocks){
+  // readiness = mastery of the chapters weighted by priority tier, blended with best mock exam
+  const wts = {1:3, 2:2, 3:1, 4:0};
+  let num=0, den=0; CH.forEach(c => { const t = TIERS.find(t => t.ids.includes(c.id)); const w = wts[t.n]; num += w*chStats(c.id).mastery; den += w; });
+  let r = den ? num/den : 0; if(bestMock !== null) r = 0.7*r + 0.3*bestMock; r = Math.round(r);
+  const stage = r>=85 ? ["Test ready","good"] : r>=70 ? ["Almost ready","good"] : r>=40 ? ["Making progress","warn"] : ["Getting started","bad"];
+  const tips = [];
+  const t1 = TIERS[0].ids.map(id => ({id, s: chStats(id)})).filter(x => x.s.mastery < 80);
+  if(t1.length) tips.push("Focus on 🔥 Tier 1: " + t1.slice(0,2).map(x => CH.find(c=>c.id===x.id).short).join(", ") + ".");
+  const nextSet = TIERS.flatMap(t => t.ids).map(id => ({c: CH.find(c=>c.id===id), r: setResults(id)})).find(x => x.r.some(v => v===null));
+  if(nextSet) tips.push("Next short test: " + nextSet.c.short + " — Test " + (nextSet.r.findIndex(v=>v===null)+1) + ".");
+  if(!mocks.length && r >= 40) tips.push("Try the 50-question mock exam.");
+  else if(bestMock !== null && bestMock < 80) tips.push("Retake the mock exam — aim for 80%+.");
+  if(!tips.length) tips.push(r>=85 ? "You're ready — keep doing a mock exam every day." : "Take a short chapter test to get started.");
+  const stats = CH.map(c => { const s = chStats(c.id); return {c, s, acc: s.seen ? Math.round(s.mastered*100/s.seen) : null}; });
+  const strong = stats.filter(x => x.s.seen >= 5 && x.acc >= 80).sort((a,b) => b.acc-a.acc).slice(0,4);
+  const weak = stats.filter(x => x.s.seen >= 3 && x.acc < 70).sort((a,b) => a.acc-b.acc).slice(0,4);
+  const circ = 2*Math.PI*52, off = circ*(1-r/100);
+  const list = (arr, icon, empty) => arr.length ? arr.map(x => `<div class="topic"><span>${icon}</span><span>${esc(x.c.title)}</span><b>${x.acc}%</b></div>`).join("") : `<p class="muted" style="margin:4px 0;font-size:.88rem">${empty}</p>`;
+  const recent = mem.tests.slice(-4).reverse();
+  $("#readiness").innerHTML = `
+    <div class="pcard ring-card"><h3>Test Readiness</h3>
+      <svg viewBox="0 0 120 120" class="ring"><circle cx="60" cy="60" r="52" class="ring-bg"/><circle cx="60" cy="60" r="52" class="ring-fg ${stage[1]}" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/><text x="60" y="66" text-anchor="middle">${r}%</text></svg>
+      <div class="stage">${r}% — ${stage[0]}</div>
+      ${tips.map(t => `<div class="tip">${esc(t)}</div>`).join("")}</div>
+    <div class="pcol">
+      <div class="pcard"><h3>Strong Topics</h3>${list(strong,"✅","Answer more questions to see your strong topics.")}</div>
+      <div class="pcard"><h3>Needs Review</h3>${list(weak,"⚠️","Nothing flagged yet — great!")}</div>
+      <div class="pcard"><h3>Recent Exams</h3>${recent.length ? recent.map(t => `<div class="topic"><span>${t.pct>=80?"🟢":"🟠"}</span><span>${esc(t.title.replace(/^Chapter \d+: /,""))}<small class="muted" style="display:block">${new Date(t.at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</small></span><b style="color:var(--${t.pct>=80?"good":"warn"})">${t.pct}%</b></div>`).join("") : `<p class="muted" style="margin:4px 0;font-size:.88rem">No tests yet.</p>`}</div>
+    </div>`;
+}
 function renderDash(){
   const totalQ = ALL.length;
   const mastered = ALL.filter(q => mem.q[q.id] && mem.q[q.id].last).length;
@@ -319,6 +373,7 @@ function renderDash(){
   const mocks = mem.tests.filter(t => t.ch === "mock");
   const bestMock = mocks.length ? Math.max(...mocks.map(t=>t.pct)) : null;
   const chDone = CH.filter(c => chStats(c.id).mastery >= 80).length;
+  renderReadiness(mastered, totalQ, bestMock, mocks);
   $("#stats").innerHTML = [
     [pct(mastered,totalQ)+"%", "Overall mastery ("+mastered+"/"+totalQ+" questions)"],
     [pct(seen,totalQ)+"%", "Questions attempted ("+seen+"/"+totalQ+")"],
@@ -383,7 +438,7 @@ function renderStudy(id){
   $("#stitle").textContent = "Chapter "+id+": "+c.title+" — "+c.q.length+" questions";
   $("#slist").innerHTML = byCh(id).map((q,i) => { const s = mem.q[q.id];
     const tag = !s ? "" : s.last ? ' <span class="pill good">mastered</span>' : ' <span class="pill bad">missed last time</span>';
-    return `<div class="study-item"><div><b>${i+1}.</b> ${esc(q.text)}${tag}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`; }).join("");
+    return `<div class="study-item">${signImg(q,"signthumb")}<div><b>${i+1}.</b> ${esc(q.text)}${tag}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`; }).join("");
   $("#stoggle").textContent = "Hide answers"; show("study");
 }
 $("#stoggle").onclick = () => { const items = document.querySelectorAll(".study-item"); const hide = $("#stoggle").textContent.startsWith("Hide");
@@ -401,7 +456,7 @@ function renderQ(){
   $("#qtitle").textContent = Q.title + (Q.ch==="mock"||Q.ch==="mistakes" ? " · Ch "+q.ch : "");
   $("#qcounter").textContent = "Question "+(Q.i+1)+" of "+Q.qs.length;
   $("#qbar").style.width = pct(Q.i, Q.qs.length)+"%";
-  $("#qtext").textContent = q.text;
+  $("#qimg").innerHTML = signImg(q); $("#qtext").textContent = q.text;
   $("#qopts").innerHTML = q.opts.map((o,k) => `<button class="opt" data-k="${k}"><b>${"ABCD"[k]}</b><span>${esc(o)}</span></button>`).join("");
   $("#qexplain").classList.add("hidden"); $("#qnext").classList.add("hidden");
   $("#qscore").textContent = Q.i ? Q.right+" correct so far" : "";
@@ -441,7 +496,7 @@ function finish(){
       ${typeof Q.ch==="number" ? `${nextBtn}<button ${nextBtn?"":'class="primary"'} id="rretake">Retake this test</button><button id="rstudy">Study this chapter</button>` : `<button class="primary" id="rretake">New mock exam</button>`}
       ${wrong.length ? `<button id="rwrongbtn">Retest my ${wrong.length} mistake${wrong.length>1?"s":""}</button>` : ""}
       <button class="ghost" data-go="dash">Dashboard</button></div>`;
-  $("#rwrong").innerHTML = wrong.length ? `<h3>Review your mistakes</h3>` + wrong.map(q => `<div class="study-item"><div><span class="pill">Ch ${q.ch}</span> ${esc(q.text)}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`).join("") : `<p class="center muted">Perfect score — no mistakes to review.</p>`;
+  $("#rwrong").innerHTML = wrong.length ? `<h3>Review your mistakes</h3>` + wrong.map(q => `<div class="study-item">${signImg(q,"signthumb")}<div><span class="pill">Ch ${q.ch}</span> ${esc(q.text)}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`).join("") : `<p class="center muted">Perfect score — no mistakes to review.</p>`;
   const ch = Q.ch, title = Q.title, set = Q.set;
   const rn = $("#rnext"); if(rn) rn.onclick = () => { const r = setResults(ch); const nx = r.findIndex(x => x===null); chapterTest(ch, nx>=0 ? nx+1 : "full"); };
   const rr = $("#rretake"); if(rr) rr.onclick = () => ch==="mock" ? startQuiz(shuffle(ALL).slice(0,50), title, "mock") : typeof ch==="number" ? chapterTest(ch, set) : renderMistakes();
@@ -455,7 +510,7 @@ function wrongList(){ return ALL.filter(q => mem.q[q.id] && !mem.q[q.id].last); 
 function renderMistakes(){
   const w = wrongList();
   $("#mretry").disabled = !w.length;
-  $("#mlist").innerHTML = w.length ? w.map(q => `<div class="study-item"><div><span class="pill">Ch ${q.ch}</span> ${esc(q.text)}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`).join("")
+  $("#mlist").innerHTML = w.length ? w.map(q => `<div class="study-item">${signImg(q,"signthumb")}<div><span class="pill">Ch ${q.ch}</span> ${esc(q.text)}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`).join("")
     : `<p class="muted">No mistakes on record. Take a chapter test or mock exam first.</p>`;
   show("mistakes");
 }

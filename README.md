@@ -2,7 +2,7 @@
 
 Chapter-wise practice tests built from the official New Jersey Driver Manual (nj.gov/mvc).
 
-- 288 multiple-choice questions across 11 chapters, each with an explanation
+- 288 multiple-choice questions across 11 chapters + a 48-question road sign picture test (signs drawn in SVG)
 - Chapter tests (all, 10, 20, or only not-yet-mastered questions)
 - 50-question mock exam with the real 80% pass mark
 - Mastery % per chapter, test history, and a "review mistakes" list
