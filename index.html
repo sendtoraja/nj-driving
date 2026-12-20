@@ -91,7 +91,7 @@ select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--li
   <section id="v-login" class="hidden" style="max-width:480px;margin:40px auto">
     <div class="qcard">
       <h2 style="margin-top:0">Who's studying?</h2>
-      <p class="muted">Enter your name. Your chapter progress and test results are saved under it, so next time just pick your name to continue.</p>
+      <p class="muted">Enter your name. Your chapter progress and test results are saved under it.</p>
       <form id="loginform" class="row"><input id="nameinput" maxlength="30" placeholder="Your name, e.g. Radhe" autocomplete="off" style="flex:1;font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><button class="primary">Start</button></form>
       <div id="userlist" style="margin-top:18px"></div>
     </div>
@@ -99,6 +99,7 @@ select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--li
 
   <!-- DASHBOARD -->
   <section id="v-dash">
+    <div id="welcome" class="explain hidden" style="margin-top:16px"></div>
     <div class="stats" id="stats"></div>
     <div class="section-title"><h2>Mastery by chapter</h2><span class="muted" style="font-size:.85rem">Mastered = last answer was correct</span></div>
     <div class="chart" id="chart"></div>
@@ -193,7 +194,7 @@ async function login(name){
   const ex = users().find(u => u.toLowerCase()===name.toLowerCase()); if(ex) name = ex;
   let local = null; try{ local = JSON.parse(lsGet(ukey(name)) || "null"); }catch(e){}
   if(!local && !users().length && lsGet(OLDKEY)) try{ local = JSON.parse(lsGet(OLDKEY)); }catch(e){}
-  let remote = null, cloudOk = false;
+  const knownLocal = !!local; let remote = null, cloudOk = false;
   if(CLOUD){ setSync("☁ loading…"); try{ remote = await cloudGet(name); cloudOk = true; }catch(e){} }
   if(remote && remote.display) name = remote.display;
   // keep whichever copy was updated most recently
@@ -204,21 +205,14 @@ async function login(name){
   if(CLOUD){ if(cloudOk){ if(!remote || pick===local) save(true); else { lsSet(ukey(user), JSON.stringify(mem)); setSync("☁ synced", true); } } else { lsSet(ukey(user), JSON.stringify(mem)); setSync("offline – saved on this device", false); } }
   else { save(); setSync("saved on this device"); }
   renderDash();
+  const back = knownLocal || !!remote; const n = Object.keys(mem.q).length;
+  $("#welcome").innerHTML = back ? `Welcome back, <b>${esc(name)}</b> — continuing your progress (${n} question${n===1?"":"s"} attempted).` : `Welcome, <b>${esc(name)}</b> — a new profile has been created. Your progress will be saved under this name.`;
+  $("#welcome").classList.remove("hidden");
 }
 async function showLogin(){
   user = null; $("#userbar").classList.add("hidden"); document.querySelector("nav").classList.add("hidden");
-  $("#nameinput").value = ""; show("login"); $("#nameinput").focus();
-  const list = {};
-  users().forEach(u => { let m = 0; try{ const d = JSON.parse(lsGet(ukey(u))||"{}"); m = Object.values(d.q||{}).filter(x=>x.last).length; }catch(e){} list[u.toLowerCase()] = {n:u, m}; });
-  const draw = note => { const v = Object.values(list).sort((a,b) => a.n.localeCompare(b.n));
-    $("#userlist").innerHTML = (v.length ? `<div class="muted" style="margin-bottom:8px">Or continue as:</div><div class="row">` +
-      v.map(u => `<button data-user="${esc(u.n)}">${esc(u.n)} <span class="muted">· ${pct(u.m, ALL.length)}%</span></button>`).join("") + `</div>` : "") +
-      (note ? `<p class="muted" style="font-size:.8rem;margin-top:12px">${note}</p>` : ""); };
-  if(!CLOUD){ draw("Progress is saved on this device only."); return; }
-  draw("Loading saved names…");
-  try{ (await cloudList()).forEach(r => { const d = r.data||{}; const n = d.display || r.name; list[r.name] = {n, m: Object.values(d.q||{}).filter(x=>x.last).length}; });
-    draw("Progress is saved online — use your name on any device."); }
-  catch(e){ draw("Couldn't reach the online database; showing names saved on this device."); }
+  $("#nameinput").value = ""; $("#userlist").innerHTML = CLOUD ? `<p class="muted" style="font-size:.8rem;margin-top:12px">Already studied before? Type the same name to continue where you left off.</p>` : "";
+  show("login"); $("#nameinput").focus();
 }
 window.addEventListener("beforeunload", () => { if(pushTimer && CLOUD && user){ try{ fetch(SUPABASE_URL+"/rest/v1/progress", {method:"POST", keepalive:true, headers: hdrs({Prefer:"resolution=merge-duplicates,return=minimal"}), body: JSON.stringify({name:user.toLowerCase(), data:mem, updated_at:new Date().toISOString()})}); }catch(e){} } });
 
@@ -389,7 +383,7 @@ function renderHistory(){
   show("history");
 }
 
-const last = lsGet(CUR); if(last && users().includes(last)) login(last); else showLogin();
+showLogin();
 })();
 </script>
 </body>
