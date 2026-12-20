@@ -51,6 +51,11 @@ button:disabled{opacity:.5;cursor:default}
 .tbadge.t1{background:var(--bad-soft);color:var(--bad)}.tbadge.t2{background:var(--warn-soft);color:var(--warn)}
 .tbadge.t3{background:var(--brand-soft);color:var(--brand)}.tbadge.t4{background:var(--line);color:var(--muted)}
 .card.tier1{border-top:4px solid var(--bad)}.card.tier2{border-top:4px solid var(--warn)}.card.tier3{border-top:4px solid var(--brand)}.card.tier4{opacity:.85}
+.sets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.setbtn{padding:6px 4px;font-size:.8rem;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.setbtn small{color:var(--muted);font-size:.72rem}
+.setbtn.pass{border-color:var(--good);background:var(--good-soft)}.setbtn.pass small{color:var(--good);font-weight:700}
+.setbtn.fail{border-color:var(--warn);background:var(--warn-soft)}.setbtn.fail small{color:var(--warn);font-weight:700}
 .section-title{display:flex;justify-content:space-between;align-items:end;margin:26px 0 10px}
 .section-title h2{font-size:1.05rem;margin:0}
 .quiz{max-width:760px;margin:20px auto}
@@ -112,8 +117,7 @@ select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--li
     <div class="section-title"><h2>Mastery by chapter</h2><span class="muted" style="font-size:.85rem">Mastered = last answer was correct</span></div>
     <div class="chart" id="chart"></div>
     <div class="section-title"><h2>Chapters</h2>
-      <span class="row"><label class="muted" for="qcount" style="font-size:.85rem">Questions per test</label>
-      <select id="qcount"><option value="all">All in chapter</option><option value="10">10</option><option value="20">20</option><option value="weak">Only not-yet-mastered</option></select></span>
+      <span class="muted" style="font-size:.85rem">Do the short 10-question tests first, then the full test unlocks</span>
     </div>
     <div id="chapters"></div>
     <div class="row" style="margin-top:24px">
@@ -290,7 +294,10 @@ function renderDash(){
       <h3>${esc(c.title)}</h3>
       <div class="bar ${cls(s.mastery)}"><i style="width:${s.mastery}%"></i></div>
       <div class="meta">${s.mastered}/${s.total} mastered · ${s.attempts} test${s.attempts===1?"":"s"} · best ${s.best===null?"—":s.best+"%"} · last ${s.last===null?"—":s.last+"%"}</div>
-      <div class="row"><button data-study="${c.id}">Study Q&amp;A</button><button class="primary" data-test="${c.id}">Take test</button></div>
+      <div class="sets">${setResults(c.id).map((r,k) => `<button class="setbtn ${r===null?"":r>=80?"pass":"fail"}" data-test="${c.id}" data-set="${k+1}" title="10 questions">Test ${k+1}<small>${r===null?"10 Q":(r>=80?"✓ ":"")+r+"%"}</small></button>`).join("")}</div>
+      <div class="row"><button data-study="${c.id}">Study Q&amp;A</button>${fullUnlocked(c.id)
+        ? `<button class="primary" data-test="${c.id}" data-set="full">🔓 Full test (${FULLN} Q)${fullBest(c.id)===null?"":" · best "+fullBest(c.id)+"%"}</button>`
+        : `<button disabled title="Finish all short tests to unlock">🔒 Full test (${FULLN} Q) · ${setResults(c.id).filter(r=>r!==null).length}/${setResults(c.id).length} done</button>`}</div>
     </div>`; };
   $("#chapters").innerHTML = TIERS.map(t => `<div class="tierhead t${t.n}"><span class="ticon">${t.icon}</span><div><b>${t.title}</b><div class="muted" style="font-size:.85rem">${t.note}</div></div></div>
     <div class="grid">${t.ids.map(id => card(CH.find(c => c.id===id))).join("")}</div>`).join("");
@@ -298,14 +305,29 @@ function renderDash(){
 }
 $("#chapters").addEventListener("click", e => {
   const s = e.target.closest("[data-study]"); if(s) return renderStudy(+s.dataset.study);
-  const t = e.target.closest("[data-test]"); if(t) return chapterTest(+t.dataset.test);
+  const t = e.target.closest("[data-test]"); if(t) return chapterTest(+t.dataset.test, t.dataset.set === "full" ? "full" : +t.dataset.set);
 });
-function chapterTest(id){
-  const c = CH.find(x => x.id===id); const mode = $("#qcount").value;
-  let qs = shuffle(byCh(id));
-  if(mode==="weak"){ qs = qs.filter(q => !(mem.q[q.id] && mem.q[q.id].last)); if(!qs.length){ alert("You've mastered every question in this chapter. Taking the full test instead."); qs = shuffle(byCh(id)); } }
-  else if(mode!=="all") qs = qs.slice(0, +mode);
-  startQuiz(qs, "Chapter "+id+": "+c.title, id);
+function seeded(seed){ return () => { seed = (seed*1103515245 + 12345) % 2147483648; return seed/2147483648; }; }
+function chSets(id){ // fixed 10-question practice sets per chapter (same every time)
+  const qs = byCh(id).slice(), r = seeded(id*7919+17);
+  for(let i=qs.length-1;i>0;i--){ const j = Math.floor(r()*(i+1)); [qs[i],qs[j]] = [qs[j],qs[i]]; }
+  const n = qs.length >= 25 ? 5 : 4, sets = [];
+  for(let k=0;k<n;k++){ const set = []; for(let j=0;j<10;j++) set.push(qs[(k*10+j) % qs.length]); sets.push(set); }
+  return sets;
+}
+const FULLN = 30;
+function setResults(id){ return chSets(id).map((_,k) => { const t = mem.tests.filter(x => x.ch===id && x.set===k+1); return t.length ? Math.max(...t.map(x=>x.pct)) : null; }); }
+function fullBest(id){ const t = mem.tests.filter(x => x.ch===id && x.set==="full"); return t.length ? Math.max(...t.map(x=>x.pct)) : null; }
+function fullUnlocked(id){ return setResults(id).every(r => r !== null); }
+function chapterTest(id, set){
+  const c = CH.find(x => x.id===id);
+  if(set === "full" || set === undefined){
+    if(!fullUnlocked(id)){ const left = setResults(id).filter(r => r===null).length; alert("Finish the short tests first — " + left + " left in this chapter."); return; }
+    const all = shuffle(byCh(id)); const qs = all.length >= FULLN ? all.slice(0,FULLN) : all.concat(shuffle(all)).slice(0, FULLN);
+    startQuiz(qs, "Chapter "+id+": "+c.title+" — Full test", id, "full");
+  } else {
+    startQuiz(chSets(id)[set-1], "Chapter "+id+": "+c.title+" — Test "+set+" of "+chSets(id).length, id, set);
+  }
 }
 $("#loginform").onsubmit = e => { e.preventDefault(); login($("#nameinput").value); };
 $("#userlist").addEventListener("click", e => { const b = e.target.closest("[data-user]"); if(b) login(b.dataset.user); });
@@ -324,12 +346,12 @@ function renderStudy(id){
 }
 $("#stoggle").onclick = () => { const items = document.querySelectorAll(".study-item"); const hide = $("#stoggle").textContent.startsWith("Hide");
   items.forEach(i => i.classList.toggle("hide", hide)); $("#stoggle").textContent = hide ? "Show answers" : "Hide answers"; };
-$("#stest").onclick = () => chapterTest(studyCh);
+$("#stest").onclick = () => { const r = setResults(studyCh); const next = r.findIndex(x => x===null); chapterTest(studyCh, next>=0 ? next+1 : "full"); };
 
 // ---------- QUIZ ----------
 let Q = null;
-function startQuiz(qs, title, ch){
-  Q = {qs: qs.map(q => Object.assign({}, q, {opts: shuffle([q.correct].concat(q.wrong))})), i:0, right:0, title, ch, answers:[]};
+function startQuiz(qs, title, ch, set){
+  Q = {qs: qs.map(q => Object.assign({}, q, {opts: shuffle([q.correct].concat(q.wrong))})), i:0, right:0, title, ch, set, answers:[]};
   renderQ(); show("quiz");
 }
 function renderQ(){
@@ -366,17 +388,21 @@ document.addEventListener("keydown", e => {
 });
 function finish(){
   const p = pct(Q.right, Q.qs.length); const pass = p >= PASS*100;
-  mem.tests.push({ch:Q.ch, title:Q.title, pct:p, right:Q.right, total:Q.qs.length, at:Date.now()}); save(true);
+  mem.tests.push({ch:Q.ch, set:Q.set, title:Q.title, pct:p, right:Q.right, total:Q.qs.length, at:Date.now()}); save(true);
   const wrong = Q.answers.filter(a => !a.ok).map(a => ALL.find(q => q.id===a.id));
+  let nextBtn = "";
+  if(typeof Q.ch === "number" && Q.set !== "full"){ const r = setResults(Q.ch); const nx = r.findIndex(x => x===null);
+    nextBtn = nx >= 0 ? `<button class="primary" id="rnext">Next: Test ${nx+1}</button>` : `<button class="primary" id="rnext">🔓 Full test unlocked — start (${FULLN} Q)</button>`; }
   $("#rcard").innerHTML = `<div class="muted">${esc(Q.title)}</div><div class="big" style="color:var(--${pass?"good":"bad"})">${p}%</div>
     <div>${Q.right} of ${Q.qs.length} correct · ${pass ? "<span class='pill good'>PASS (80% needed)</span>" : "<span class='pill bad'>Below 80% pass mark</span>"}</div>
     <div class="row" style="justify-content:center;margin-top:16px">
-      ${typeof Q.ch==="number" ? `<button class="primary" id="rretake">Retake chapter</button><button id="rstudy">Study this chapter</button>` : `<button class="primary" id="rretake">New mock exam</button>`}
+      ${typeof Q.ch==="number" ? `${nextBtn}<button ${nextBtn?"":'class="primary"'} id="rretake">Retake this test</button><button id="rstudy">Study this chapter</button>` : `<button class="primary" id="rretake">New mock exam</button>`}
       ${wrong.length ? `<button id="rwrongbtn">Retest my ${wrong.length} mistake${wrong.length>1?"s":""}</button>` : ""}
       <button class="ghost" data-go="dash">Dashboard</button></div>`;
   $("#rwrong").innerHTML = wrong.length ? `<h3>Review your mistakes</h3>` + wrong.map(q => `<div class="study-item"><div><span class="pill">Ch ${q.ch}</span> ${esc(q.text)}</div><div class="a">✓ ${esc(q.correct)}</div><div class="e">${esc(q.exp)}</div></div>`).join("") : `<p class="center muted">Perfect score — no mistakes to review.</p>`;
-  const ch = Q.ch, title = Q.title;
-  const rr = $("#rretake"); if(rr) rr.onclick = () => ch==="mock" ? startQuiz(shuffle(ALL).slice(0,50), title, "mock") : typeof ch==="number" ? chapterTest(ch) : renderMistakes();
+  const ch = Q.ch, title = Q.title, set = Q.set;
+  const rn = $("#rnext"); if(rn) rn.onclick = () => { const r = setResults(ch); const nx = r.findIndex(x => x===null); chapterTest(ch, nx>=0 ? nx+1 : "full"); };
+  const rr = $("#rretake"); if(rr) rr.onclick = () => ch==="mock" ? startQuiz(shuffle(ALL).slice(0,50), title, "mock") : typeof ch==="number" ? chapterTest(ch, set) : renderMistakes();
   const rs = $("#rstudy"); if(rs) rs.onclick = () => renderStudy(ch);
   const rw = $("#rwrongbtn"); if(rw) rw.onclick = () => startQuiz(shuffle(wrong), "Retest: mistakes", "mistakes");
   show("result");
